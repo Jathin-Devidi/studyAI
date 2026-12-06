@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudyAI — Task Manager Prototype (Day 5)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --success: #16a34a;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 2rem 1rem;
+      background-color: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 1.5rem;
+    }
+
+    header h1 {
+      margin: 0 0 0.25rem;
+      font-size: 1.75rem;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr auto;
+      gap: 0.75rem;
+    }
+
+    @media (max-width: 640px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    input, select, button {
+      padding: 0.6rem 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-size: 0.95rem;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      border: none;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-outline {
+      background: #fff;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn-danger {
+      background: #fee2e2;
+      color: var(--danger);
+    }
+
+    .btn-danger:hover {
+      background: #fecaca;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    .toolbar input {
+      flex: 1;
+    }
+
+    .status-banner {
+      padding: 0.75rem 1rem;
+      border-radius: 6px;
+      margin-bottom: 1rem;
+      font-size: 0.9rem;
+      display: none;
+    }
+
+    .status-banner.loading {
+      display: block;
+      background: #eff6ff;
+      color: #1e40af;
+      border: 1px solid #bfdbfe;
+    }
+
+    .status-banner.error {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+    }
+
+    .task-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .task-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.85rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      transition: background 0.15s ease;
+    }
+
+    .task-item.completed {
+      background: #f8fafc;
+      opacity: 0.78;
+    }
+
+    .task-item.completed .task-title {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .task-info {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .task-meta {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 0.25rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .badge {
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      font-weight: 600;
+      text-transform: capitalize;
+    }
+
+    .badge-high { background: #fee2e2; color: #b91c1c; }
+    .badge-medium { background: #fef3c7; color: #b45309; }
+    .badge-low { background: #dcfce7; color: #15803d; }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      padding: 2rem 1rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>StudyAI Task Prototype</h1>
+      <p>DOM Manipulation, Event Delegation, ES6 Modules &amp; Fetch API</p>
+    </header>
+
+    <!-- Add Task Form -->
+    <section class="card">
+      <form id="task-form" class="form-grid">
+        <input
+          type="text"
+          id="task-title"
+          name="title"
+          placeholder="What do you need to study?"
+          required
+        />
+        <select id="task-subject" name="subject">
+          <option value="JavaScript">JavaScript</option>
+          <option value="React">React</option>
+          <option value="Node.js">Node.js</option>
+          <option value="AI / LLMs">AI / LLMs</option>
+        </select>
+        <select id="task-priority" name="priority">
+          <option value="high">High Priority</option>
+          <option value="medium" selected>Medium Priority</option>
+          <option value="low">Low Priority</option>
+        </select>
+        <button type="submit" class="btn-primary">Add Task</button>
+      </form>
+    </section>
+
+    <!-- Task List & Real-Time Search -->
+    <section class="card">
+      <div class="toolbar">
+        <input
+          type="search"
+          id="search-input"
+          placeholder="Search tasks by title or subject..."
+          aria-label="Search tasks"
+        />
+        <button type="button" id="simulate-error-btn" class="btn-outline" title="Test error UI state">
+          Simulate API Error
+        </button>
+      </div>
+
+      <!-- Loading & Error Feedback -->
+      <div id="loading-banner" class="status-banner loading">Loading tasks...</div>
+      <div id="error-banner" class="status-banner error">
+        <span id="error-message">Something went wrong.</span>
+        <button type="button" id="dismiss-error-btn" class="btn-outline">Dismiss</button>
+      </div>
+
+      <!-- Parent Container for Event Delegation -->
+      <ul id="task-list" class="task-list"></ul>
+    </section>
+  </div>
+
+  <script type="module">
+    // Import ES6 service module (ready for live backend connection in Phase 2)
+    import * as taskApi from "./client/src/services/taskService.js";
+
+    // Initial Mock Data (used since Express backend starts on Day 10-11)
+    let tasks = [
+      {
+        id: "task-001",
+        title: "Complete JavaScript ES6 modules & Fetch API",
+        subject: "JavaScript",
+        priority: "high",
+        status: "completed"
+      },
+      {
+        id: "task-002",
+        title: "Practice DOM event delegation patterns",
+        subject: "JavaScript",
+        priority: "high",
+        status: "pending"
+      },
+      {
+        id: "task-003",
+        title: "Prepare React component hierarchy",
+        subject: "React",
+        priority: "medium",
+        status: "pending"
+      },
+      {
+        id: "task-004",
+        title: "Review REST API HTTP status codes",
+        subject: "Node.js",
+        priority: "low",
+        status: "pending"
+      }
+    ];
+
+    let searchQuery = "";
+
+    // DOM References
+    const taskForm = document.getElementById("task-form");
+    const taskList = document.getElementById("task-list");
+    const searchInput = document.getElementById("search-input");
+    const loadingBanner = document.getElementById("loading-banner");
+    const errorBanner = document.getElementById("error-banner");
+    const errorMessageEl = document.getElementById("error-message");
+    const dismissErrorBtn = document.getElementById("dismiss-error-btn");
+    const simulateErrorBtn = document.getElementById("simulate-error-btn");
+
+    // Helper: Toggle UI Loading State
+    function setLoading(isLoading, message = "Loading tasks...") {
+      loadingBanner.textContent = message;
+      loadingBanner.style.display = isLoading ? "block" : "none";
+    }
+
+    // Helper: Show / Hide UI Error State
+    function showError(message) {
+      errorMessageEl.textContent = message;
+      errorBanner.style.display = "flex";
+    }
+
+    function clearError() {
+      errorBanner.style.display = "none";
+    }
+
+    // Helper: Simulate async latency for mock service calls
+    const mockDelay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    // Render Task List Safely (avoids XSS by setting textContent for user strings)
+    function renderTasks() {
+      taskList.innerHTML = "";
+
+      const filteredTasks = tasks.filter((task) => {
+        const q = searchQuery.toLowerCase();
+        return (
+          task.title.toLowerCase().includes(q) ||
+          task.subject.toLowerCase().includes(q)
+        );
+      });
+
+      if (filteredTasks.length === 0) {
+        const emptyItem = document.createElement("li");
+        emptyItem.className = "empty-state";
+        emptyItem.textContent = searchQuery
+          ? `No tasks matching "${searchQuery}".`
+          : "No tasks yet. Add your first study task above!";
+        taskList.appendChild(emptyItem);
+        return;
+      }
+
+      filteredTasks.forEach((task) => {
+        const li = document.createElement("li");
+        li.className = `task-item ${task.status === "completed" ? "completed" : ""}`;
+        li.dataset.taskId = task.id;
+
+        const infoDiv = document.createElement("div");
+        infoDiv.className = "task-info";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.className = "toggle-checkbox";
+        checkbox.checked = task.status === "completed";
+        checkbox.dataset.action = "toggle";
+        checkbox.dataset.taskId = task.id;
+
+        const textWrapper = document.createElement("div");
+
+        const titleEl = document.createElement("div");
+        titleEl.className = "task-title";
+        titleEl.style.fontWeight = "600";
+        titleEl.textContent = task.title;
+
+        const metaEl = document.createElement("div");
+        metaEl.className = "task-meta";
+
+        const subjectSpan = document.createElement("span");
+        subjectSpan.textContent = task.subject;
+
+        const priorityBadge = document.createElement("span");
+        priorityBadge.className = `badge badge-${task.priority}`;
+        priorityBadge.textContent = task.priority;
+
+        metaEl.append(subjectSpan, priorityBadge);
+        textWrapper.append(titleEl, metaEl);
+        infoDiv.append(checkbox, textWrapper);
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "btn-danger";
+        deleteBtn.textContent = "Delete";
+        deleteBtn.dataset.action = "delete";
+        deleteBtn.dataset.taskId = task.id;
+
+        li.append(infoDiv, deleteBtn);
+        taskList.appendChild(li);
+      });
+    }
+
+    // 1. Add Task via Form Submission
+    taskForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      clearError();
+
+      const formData = new FormData(taskForm);
+      const title = formData.get("title")?.toString().trim();
+      const subject = formData.get("subject")?.toString() || "JavaScript";
+      const priority = formData.get("priority")?.toString() || "medium";
+
+      if (!title) {
+        showError("Please enter a valid task title.");
+        return;
+      }
+
+      try {
+        setLoading(true, "Adding task...");
+        await mockDelay(250);
+
+        const newTask = {
+          id: `task-${String(Date.now()).slice(-4)}`,
+          title,
+          subject,
+          priority,
+          status: "pending"
+        };
+
+        tasks = [newTask, ...tasks];
+        taskForm.reset();
+        renderTasks();
+      } catch (err) {
+        showError(err.message || "Failed to add task.");
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    // 2. Event Delegation on Parent <ul> for Toggle Completion & Delete
+    taskList.addEventListener("click", async (event) => {
+      const actionEl = event.target.closest("[data-action]");
+      if (!actionEl) return;
+
+      const action = actionEl.dataset.action;
+      const taskId = actionEl.dataset.taskId;
+      if (!taskId) return;
+
+      clearError();
+
+      if (action === "toggle") {
+        try {
+          setLoading(true, "Updating task...");
+          await mockDelay(150);
+
+          tasks = tasks.map((task) =>
+            task.id === taskId
+              ? {
+                  ...task,
+                  status: task.status === "completed" ? "pending" : "completed"
+                }
+              : task
+          );
+          renderTasks();
+        } catch (err) {
+          showError(err.message || "Failed to update task.");
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      if (action === "delete") {
+        try {
+          setLoading(true, "Deleting task...");
+          await mockDelay(200);
+
+          tasks = tasks.filter((task) => task.id !== taskId);
+          renderTasks();
+        } catch (err) {
+          showError(err.message || "Failed to delete task.");
+        } finally {
+          setLoading(false);
+        }
+      }
+    });
+
+    // 3. Bonus: Real-Time Search Filtering with `input` Event
+    searchInput.addEventListener("input", (event) => {
+      searchQuery = event.target.value.trim();
+      renderTasks();
+    });
+
+    // Demonstrate real Fetch API error handling via taskService.js
+    simulateErrorBtn.addEventListener("click", async () => {
+      clearError();
+      setLoading(true, "Contacting API...");
+      try {
+        // Calls real fetch() via taskService -> apiClient (fails gracefully when offline)
+        await taskApi.getTasks();
+      } catch (error) {
+        showError(`API Error: ${error.message}`);
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    dismissErrorBtn.addEventListener("click", clearError);
+
+    // Initial Load
+    (async function init() {
+      setLoading(true, "Loading tasks...");
+      await mockDelay(300);
+      setLoading(false);
+      renderTasks();
+    })();
+  </script>
+</body>
+</html>
