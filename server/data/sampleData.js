@@ -94,3 +94,5 @@ console.log(getTasksByStatus(tasks, "in-progress"));
 
 console.log("\n--- Overdue Tasks ---");
 console.log(getOverdueTasks(tasks));
+
+module.exports = { student, tasks };
