@@ -1,37 +1,29 @@
-﻿import { useState } from "react";
+﻿import { useState, useCallback } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useTasks } from "../context/TaskContext";
+import { useFetch } from "../hooks/useFetch";
+import * as taskService from "../services/taskService";
 import EditTaskForm from "../components/EditTaskForm";
+import LoadingSpinner from "../components/LoadingSpinner";
+import ErrorMessage from "../components/ErrorMessage";
 
 export default function TaskDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { getTaskById, updateTask, deleteTask } = useTasks();
+  const { updateTask, deleteTask } = useTasks();
   const [isEditing, setIsEditing] = useState(false);
 
-  const task = getTaskById(id);
+  const fetchSingleTask = useCallback(() => taskService.getTaskById(id), [id]);
+  const { data: task, setData: setTask, loading, error, refetch } = useFetch(fetchSingleTask, [fetchSingleTask]);
 
-  if (!task) {
-    return (
-      <section className="form-card">
-        <h2>Task Not Found</h2>
-        <p style={{ marginBottom: "1rem", color: "#78716c" }}>
-          No task exists with ID <code>{id}</code>.
-        </p>
-        <Link to="/dashboard" className="btn-submit" style={{ textDecoration: "none", display: "inline-block" }}>
-          Back to Dashboard
-        </Link>
-      </section>
-    );
-  }
-
-  const handleSave = (updated) => {
-    updateTask(updated);
+  const handleSave = async (updated) => {
+    const saved = await updateTask(updated);
+    setTask(saved);
     setIsEditing(false);
   };
 
-  const handleDelete = () => {
-    deleteTask(task.id);
+  const handleDelete = async () => {
+    await deleteTask(id);
     navigate("/dashboard");
   };
 
@@ -41,10 +33,14 @@ export default function TaskDetail() {
         <Link to="/dashboard" className="nav-link" style={{ paddingLeft: 0 }}>
           &larr; Back to Dashboard
         </Link>
-        <span className="task-count">ID: {task.id}</span>
+        <span className="task-count">ID: {id}</span>
       </div>
 
-      {isEditing ? (
+      {loading ? (
+        <LoadingSpinner message="Loading task details..." />
+      ) : error || !task ? (
+        <ErrorMessage message={error || "Task not found."} onRetry={refetch} />
+      ) : isEditing ? (
         <EditTaskForm
           task={task}
           onSaveTask={handleSave}

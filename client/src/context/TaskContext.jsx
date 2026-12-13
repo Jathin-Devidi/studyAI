@@ -1,34 +1,27 @@
-﻿import { createContext, useContext, useState, useEffect } from "react";
-import { useLocalStorage } from "../hooks/useLocalStorage";
+﻿import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { useFetch } from "../hooks/useFetch";
+import * as taskService from "../services/taskService";
 
 const TaskContext = createContext(null);
 
-const DEFAULT_TASKS = [
-  {
-    id: "task-001",
-    title: "Initialize React app with Vite",
-    subject: "React",
-    priority: "high",
-    status: "completed"
-  },
-  {
-    id: "task-002",
-    title: "Implement React Router, AuthContext, and ProtectedRoute",
-    subject: "React",
-    priority: "high",
-    status: "in-progress"
-  },
-  {
-    id: "task-003",
-    title: "Review REST API design and Express routing",
-    subject: "Node.js",
-    priority: "medium",
-    status: "pending"
-  }
-];
-
 export function TaskProvider({ children }) {
-  const [tasks, setTasks] = useLocalStorage("studyai_tasks_v1", DEFAULT_TASKS);
+  const [simulateError, setSimulateError] = useState(false);
+
+  const fetchTasksFn = useCallback(
+    () => taskService.getTasks({ simulateError }),
+    [simulateError]
+  );
+
+  const {
+    data: fetchedTasks,
+    setData: setTasks,
+    loading,
+    error,
+    refetch
+  } = useFetch(fetchTasksFn, [fetchTasksFn]);
+
+  const tasks = fetchedTasks || [];
+
   const [filter, setFilter] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -40,29 +33,43 @@ export function TaskProvider({ children }) {
     return () => clearTimeout(timerId);
   }, [searchTerm]);
 
-  const addTask = ({ title, subject, priority }) => {
-    const newTask = {
-      id: `task-${Date.now()}`,
-      title,
-      subject,
-      priority: priority || "medium",
-      status: "pending"
-    };
-    setTasks((prev) => [newTask, ...prev]);
-    return newTask;
-  };
+  const addTask = useCallback(
+    async ({ title, subject, priority }) => {
+      const created = await taskService.createTask({ title, subject, priority });
+      setTasks((prev) => [created, ...(prev || [])]);
+      return created;
+    },
+    [setTasks]
+  );
 
-  const updateTask = (updatedTask) => {
-    setTasks((prev) =>
-      prev.map((task) => (task.id === updatedTask.id ? updatedTask : task))
-    );
-  };
+  const updateTask = useCallback(
+    async (updatedTask) => {
+      const saved = await taskService.updateTask(updatedTask.id, updatedTask);
+      setTasks((prev) =>
+        (prev || []).map((task) => (task.id === saved.id ? saved : task))
+      );
+      return saved;
+    },
+    [setTasks]
+  );
 
-  const deleteTask = (taskId) => {
-    setTasks((prev) => prev.filter((task) => task.id !== taskId));
-  };
+  const deleteTask = useCallback(
+    async (taskId) => {
+      await taskService.deleteTask(taskId);
+      setTasks((prev) => (prev || []).filter((task) => task.id !== taskId));
+    },
+    [setTasks]
+  );
 
-  const getTaskById = (taskId) => tasks.find((task) => task.id === taskId);
+  const getTaskById = useCallback(
+    (taskId) => tasks.find((task) => task.id === taskId),
+    [tasks]
+  );
+
+  const retryFetch = useCallback(() => {
+    setSimulateError(false);
+    refetch();
+  }, [refetch]);
 
   const statusCounts = {
     all: tasks.length,
@@ -84,6 +91,11 @@ export function TaskProvider({ children }) {
     tasks,
     filteredTasks,
     statusCounts,
+    loading,
+    error,
+    simulateError,
+    setSimulateError,
+    retryFetch,
     filter,
     setFilter,
     searchTerm,

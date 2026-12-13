@@ -1,13 +1,24 @@
 ﻿import { useAuth } from "../context/AuthContext";
 import { useTasks } from "../context/TaskContext";
+import StatsBar from "../components/StatsBar";
 import AddTaskForm from "../components/AddTaskForm";
 import SearchBar from "../components/SearchBar";
 import FilterTabs from "../components/FilterTabs";
 import TaskList from "../components/TaskList";
+import LoadingSpinner from "../components/LoadingSpinner";
+import ErrorMessage from "../components/ErrorMessage";
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const { tasks, filteredTasks, statusCounts } = useTasks();
+  const {
+    tasks,
+    filteredTasks,
+    statusCounts,
+    loading,
+    error,
+    setSimulateError,
+    retryFetch
+  } = useTasks();
 
   return (
     <>
@@ -16,21 +27,24 @@ export default function Dashboard() {
           <h2>Welcome back, {user?.name || "Student"}</h2>
           <p className="subtitle">Manage your study roadmap and track task completion.</p>
         </div>
-        <div className="stats-row">
-          <div className="stat-chip">
-            <strong>{statusCounts.all}</strong>
-            <span>Total</span>
-          </div>
-          <div className="stat-chip">
-            <strong>{statusCounts.pending}</strong>
-            <span>Pending</span>
-          </div>
-          <div className="stat-chip">
-            <strong>{statusCounts.completed}</strong>
-            <span>Done</span>
-          </div>
-        </div>
+        <button
+          type="button"
+          className="btn-action btn-edit"
+          onClick={() => setSimulateError(true)}
+          title="Test ErrorMessage & Retry UI"
+        >
+          Test API Error
+        </button>
       </section>
+
+      <StatsBar
+        stats={{
+          total: statusCounts.all,
+          pending: statusCounts.pending,
+          inProgress: statusCounts["in-progress"],
+          completed: statusCounts.completed
+        }}
+      />
 
       <AddTaskForm />
 
@@ -44,7 +58,14 @@ export default function Dashboard() {
 
         <SearchBar />
         <FilterTabs />
-        <TaskList />
+
+        {loading ? (
+          <LoadingSpinner message="Fetching tasks from StudyAI service..." />
+        ) : error ? (
+          <ErrorMessage message={error} onRetry={retryFetch} />
+        ) : (
+          <TaskList />
+        )}
       </section>
     </>
   );

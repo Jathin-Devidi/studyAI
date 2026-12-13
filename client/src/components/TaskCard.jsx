@@ -1,15 +1,13 @@
-﻿import { useState } from "react";
+﻿import { memo, useState } from "react";
 import { Link } from "react-router-dom";
-import { useTasks } from "../context/TaskContext";
 import EditTaskForm from "./EditTaskForm";
 
-export default function TaskCard({ task }) {
-  const { updateTask, deleteTask } = useTasks();
+function TaskCard({ task, onUpdateTask, onDeleteTask }) {
   const [isEditing, setIsEditing] = useState(false);
   const { id, title, subject, priority = "medium", status = "pending" } = task;
 
-  const handleSaveEdit = (updatedTask) => {
-    updateTask(updatedTask);
+  const handleSaveEdit = async (updatedTask) => {
+    await onUpdateTask(updatedTask);
     setIsEditing(false);
   };
 
@@ -20,7 +18,7 @@ export default function TaskCard({ task }) {
         : status === "in-progress"
         ? "completed"
         : "pending";
-    updateTask({ ...task, status: nextStatus });
+    onUpdateTask({ ...task, status: nextStatus });
   };
 
   if (isEditing) {
@@ -73,7 +71,7 @@ export default function TaskCard({ task }) {
         <button
           type="button"
           className="btn-action btn-delete"
-          onClick={() => deleteTask(id)}
+          onClick={() => onDeleteTask(id)}
         >
           Delete
         </button>
@@ -81,3 +79,5 @@ export default function TaskCard({ task }) {
     </article>
   );
 }
+
+export default memo(TaskCard);
