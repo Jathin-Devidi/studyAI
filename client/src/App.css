@@ -8,6 +8,7 @@
   --primary: #f97316;
   --primary-dark: #ea580c;
   --primary-light: #fff7ed;
+  --danger: #dc2626;
   --shadow-orange: 0 10px 25px -5px rgba(249, 115, 22, 0.16), 0 4px 10px -4px rgba(249, 115, 22, 0.1);
 }
 
@@ -28,7 +29,6 @@ body {
   min-height: 100vh;
 }
 
-/* Header with warm orange border & gradient badge */
 .app-header {
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(8px);
@@ -97,9 +97,8 @@ body {
   color: #c2410c;
 }
 
-/* Main Container */
 .main-container {
-  max-width: 840px;
+  max-width: 860px;
   margin: 2.25rem auto;
   padding: 0 1rem;
   display: flex;
@@ -107,7 +106,6 @@ body {
   gap: 1.75rem;
 }
 
-/* Elevated Form & List Cards */
 .form-card,
 .task-list-section {
   background: var(--surface);
@@ -132,7 +130,7 @@ body {
   display: grid;
   grid-template-columns: 2fr 1.2fr 1fr auto;
   gap: 0.85rem;
-  align-items: end;
+  align-items: start;
 }
 
 @media (max-width: 720px) {
@@ -144,11 +142,11 @@ body {
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.35rem;
 }
 
 .form-group label {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.4px;
@@ -174,7 +172,19 @@ body {
   box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.2);
 }
 
+.form-group input.input-error {
+  border-color: var(--danger);
+  background: #fef2f2;
+}
+
+.field-error {
+  color: var(--danger);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
 .btn-submit {
+  margin-top: 1.38rem;
   background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
   color: #fff;
   border: none;
@@ -187,21 +197,105 @@ body {
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
+@media (max-width: 720px) {
+  .btn-submit {
+    margin-top: 0.25rem;
+  }
+}
+
 .btn-submit:hover {
   transform: translateY(-1px);
   box-shadow: 0 6px 16px rgba(234, 88, 12, 0.4);
 }
 
-.btn-submit:active {
-  transform: translateY(0);
+/* Search Bar */
+.search-bar {
+  display: flex;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
 }
 
-/* Task List Header & Counter Pill */
+.search-bar input {
+  flex: 1;
+  padding: 0.65rem 0.95rem;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.95rem;
+  background: #fffcf9;
+}
+
+.search-bar input:focus {
+  outline: none;
+  border-color: var(--primary);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.18);
+}
+
+.btn-clear-search {
+  padding: 0.6rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--primary-light);
+  color: #c2410c;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Filter Tabs */
+.filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.filter-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: #fffcf9;
+  color: #78716c;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.filter-tab:hover {
+  border-color: var(--primary);
+  color: #c2410c;
+}
+
+.filter-tab.active {
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(234, 88, 12, 0.25);
+}
+
+.tab-badge {
+  font-size: 0.74rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(249, 115, 22, 0.15);
+  color: #c2410c;
+}
+
+.filter-tab.active .tab-badge {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
 .task-list-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 1.15rem;
+  margin-bottom: 1rem;
 }
 
 .task-list-header h2 {
@@ -223,11 +317,11 @@ body {
   gap: 0.85rem;
 }
 
-/* Individual Task Cards */
 .task-card {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 1rem;
   padding: 1.05rem 1.2rem;
   border: 1px solid var(--border);
   border-left: 5px solid var(--primary);
@@ -240,6 +334,21 @@ body {
   transform: translateY(-2px);
   border-color: #fb923c;
   box-shadow: 0 8px 18px -6px rgba(249, 115, 22, 0.22);
+}
+
+.task-card.completed {
+  opacity: 0.82;
+  border-left-color: #16a34a;
+}
+
+.task-card.completed .task-title {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.task-card.editing {
+  display: block;
+  background: #fff7ed;
 }
 
 .task-title {
@@ -265,7 +374,6 @@ body {
   border-radius: 6px;
 }
 
-/* Colored Priority Badges */
 .priority-badge {
   padding: 0.2rem 0.65rem;
   border-radius: 999px;
@@ -292,7 +400,13 @@ body {
   border: 1px solid #fde047;
 }
 
-/* Status Pills */
+.task-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
 .status-pill {
   font-size: 0.78rem;
   font-weight: 700;
@@ -302,6 +416,7 @@ body {
   background: #fff7ed;
   color: #ea580c;
   border: 1px solid #fed7aa;
+  cursor: pointer;
 }
 
 .status-completed {
@@ -314,6 +429,81 @@ body {
   background: #ffedd5;
   color: #c2410c;
   border-color: #fdba74;
+}
+
+.btn-action {
+  padding: 0.32rem 0.7rem;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.btn-edit {
+  background: #fff7ed;
+  color: #c2410c;
+  border-color: #fed7aa;
+}
+
+.btn-edit:hover {
+  background: #ffedd5;
+}
+
+.btn-delete {
+  background: #fef2f2;
+  color: var(--danger);
+  border-color: #fecaca;
+}
+
+.btn-delete:hover {
+  background: #fee2e2;
+}
+
+/* Inline Edit Form */
+.edit-task-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.edit-form-grid {
+  display: grid;
+  grid-template-columns: 2fr 1.2fr 1fr 1fr;
+  gap: 0.75rem;
+}
+
+@media (max-width: 720px) {
+  .edit-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.edit-actions {
+  display: flex;
+  gap: 0.6rem;
+  justify-content: flex-end;
+}
+
+.btn-save {
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 0.5rem 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-cancel {
+  background: #fff;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.5rem 1rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .empty-state {
