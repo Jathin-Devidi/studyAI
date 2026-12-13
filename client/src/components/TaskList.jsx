@@ -1,7 +1,10 @@
-﻿import TaskCard from "./TaskCard";
+﻿import { useTasks } from "../context/TaskContext";
+import TaskCard from "./TaskCard";
 
-export default function TaskList({ tasks, onUpdateTask, onDeleteTask }) {
-  if (!tasks || tasks.length === 0) {
+export default function TaskList() {
+  const { filteredTasks } = useTasks();
+
+  if (!filteredTasks || filteredTasks.length === 0) {
     return (
       <div className="empty-state">
         <p>No matching study tasks found. Try adding a task or adjusting your search/filters!</p>
@@ -11,13 +14,8 @@ export default function TaskList({ tasks, onUpdateTask, onDeleteTask }) {
 
   return (
     <div className="task-list">
-      {tasks.map((task) => (
-        <TaskCard
-          key={task.id}
-          task={task}
-          onUpdateTask={onUpdateTask}
-          onDeleteTask={onDeleteTask}
-        />
+      {filteredTasks.map((task) => (
+        <TaskCard key={task.id} task={task} />
       ))}
     </div>
   );

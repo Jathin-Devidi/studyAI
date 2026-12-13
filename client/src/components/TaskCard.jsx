@@ -1,12 +1,15 @@
 ﻿import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useTasks } from "../context/TaskContext";
 import EditTaskForm from "./EditTaskForm";
 
-export default function TaskCard({ task, onUpdateTask, onDeleteTask }) {
+export default function TaskCard({ task }) {
+  const { updateTask, deleteTask } = useTasks();
   const [isEditing, setIsEditing] = useState(false);
   const { id, title, subject, priority = "medium", status = "pending" } = task;
 
   const handleSaveEdit = (updatedTask) => {
-    onUpdateTask(updatedTask);
+    updateTask(updatedTask);
     setIsEditing(false);
   };
 
@@ -17,7 +20,7 @@ export default function TaskCard({ task, onUpdateTask, onDeleteTask }) {
         : status === "in-progress"
         ? "completed"
         : "pending";
-    onUpdateTask({ ...task, status: nextStatus });
+    updateTask({ ...task, status: nextStatus });
   };
 
   if (isEditing) {
@@ -35,7 +38,11 @@ export default function TaskCard({ task, onUpdateTask, onDeleteTask }) {
   return (
     <article className={`task-card ${status === "completed" ? "completed" : ""}`}>
       <div className="task-card-main">
-        <h3 className="task-title">{title}</h3>
+        <h3 className="task-title">
+          <Link to={`/tasks/${id}`} className="task-title-link">
+            {title}
+          </Link>
+        </h3>
         <div className="task-meta">
           <span className="task-subject">{subject}</span>
           <span className={`priority-badge priority-${priority}`}>
@@ -53,6 +60,9 @@ export default function TaskCard({ task, onUpdateTask, onDeleteTask }) {
         >
           {status}
         </button>
+        <Link to={`/tasks/${id}`} className="btn-action btn-view">
+          View
+        </Link>
         <button
           type="button"
           className="btn-action btn-edit"
@@ -63,7 +73,7 @@ export default function TaskCard({ task, onUpdateTask, onDeleteTask }) {
         <button
           type="button"
           className="btn-action btn-delete"
-          onClick={() => onDeleteTask(id)}
+          onClick={() => deleteTask(id)}
         >
           Delete
         </button>

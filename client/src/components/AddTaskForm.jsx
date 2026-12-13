@@ -1,8 +1,10 @@
 ﻿import { useState } from "react";
+import { useTasks } from "../context/TaskContext";
 
 const MAX_TITLE_LENGTH = 100;
 
-export default function AddTaskForm({ onAddTask }) {
+export default function AddTaskForm() {
+  const { addTask } = useTasks();
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("JavaScript");
   const [priority, setPriority] = useState("medium");
@@ -16,7 +18,7 @@ export default function AddTaskForm({ onAddTask }) {
     if (!trimmedTitle) {
       nextErrors.title = "Task title is required.";
     } else if (trimmedTitle.length > MAX_TITLE_LENGTH) {
-      nextErrors.title = `Title must be ${MAX_TITLE_LENGTH} characters or fewer (currently ${trimmedTitle.length}).`;
+      nextErrors.title = `Title must be ${MAX_TITLE_LENGTH} characters or fewer.`;
     }
 
     if (!trimmedSubject) {
@@ -26,36 +28,20 @@ export default function AddTaskForm({ onAddTask }) {
     return nextErrors;
   };
 
-  const handleTitleChange = (e) => {
-    setTitle(e.target.value);
-    if (errors.title) {
-      setErrors((prev) => ({ ...prev, title: "" }));
-    }
-  };
-
-  const handleSubjectChange = (e) => {
-    setSubject(e.target.value);
-    if (errors.subject) {
-      setErrors((prev) => ({ ...prev, subject: "" }));
-    }
-  };
-
   const handleSubmit = (event) => {
     event.preventDefault();
-
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       return;
     }
 
-    onAddTask({
+    addTask({
       title: title.trim(),
       subject: subject.trim(),
       priority
     });
 
-    // Reset fields & errors after valid submission
     setTitle("");
     setSubject("JavaScript");
     setPriority("medium");
@@ -71,9 +57,12 @@ export default function AddTaskForm({ onAddTask }) {
           <input
             id="task-title"
             type="text"
-            placeholder="e.g., Build React EditTaskForm component"
+            placeholder="e.g., Connect components to TaskContext"
             value={title}
-            onChange={handleTitleChange}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              if (errors.title) setErrors((prev) => ({ ...prev, title: "" }));
+            }}
             className={errors.title ? "input-error" : ""}
           />
           {errors.title && <span className="field-error">{errors.title}</span>}
@@ -86,7 +75,10 @@ export default function AddTaskForm({ onAddTask }) {
             type="text"
             placeholder="e.g., React, JavaScript, Node.js"
             value={subject}
-            onChange={handleSubjectChange}
+            onChange={(e) => {
+              setSubject(e.target.value);
+              if (errors.subject) setErrors((prev) => ({ ...prev, subject: "" }));
+            }}
             className={errors.subject ? "input-error" : ""}
           />
           {errors.subject && <span className="field-error">{errors.subject}</span>}
