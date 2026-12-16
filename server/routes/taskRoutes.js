@@ -11,6 +11,10 @@ const {
   validateCreateTask,
   validateUpdateTask
 } = require("../middleware/validateTask");
+const { protect } = require("../middleware/auth");
+
+// Require valid JWT authentication for all task routes
+router.use(protect);
 
 router.get("/", getAllTasks);
 router.get("/:id", getTaskById);

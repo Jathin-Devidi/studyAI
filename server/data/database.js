@@ -1,4 +1,4 @@
-const { createTaskIdGenerator } = require("../utils/taskUtils");
+﻿const { createTaskIdGenerator } = require("../utils/taskUtils");
 
 const PRIORITY_WEIGHT = {
   low: 1,
@@ -188,3 +188,4 @@ const createDatabase = (initialData = {}) => {
 };
 
 module.exports = { createDatabase };
+

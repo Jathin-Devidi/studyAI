@@ -1,7 +1,7 @@
 ﻿const { student, tasks } = require("../data/sampleData");
 const { createDatabase } = require("../data/database");
 
-// Initialize in-memory database with normalized IDs ("task-001", "task-002", ...)
+// Seed sample tasks under default user "user-001"
 const normalizedSeed = {
   students: [student],
   tasks: (tasks || []).map((task, idx) => ({
@@ -10,31 +10,39 @@ const normalizedSeed = {
       typeof task.id === "string"
         ? task.id
         : `task-${String(idx + 1).padStart(3, "0")}`,
-    createdAt: task.createdAt || new Date(Date.now() - (tasks.length - idx) * 60000).toISOString()
+    userId: task.userId || "user-001",
+    createdAt:
+      task.createdAt ||
+      new Date(Date.now() - (tasks.length - idx) * 60000).toISOString()
   }))
 };
 
 const db = createDatabase(normalizedSeed);
 
-// Helper to create HTTP errors cleanly
 const createHttpError = (statusCode, message) => {
   const err = new Error(message);
   err.statusCode = statusCode;
   return err;
 };
 
-// GET /api/tasks?status=pending&priority=high&sort=date (or sort=-date / order=asc|desc)
+// GET /api/tasks (Filtered by authenticated user's userId)
 const getAllTasks = (req, res, next) => {
   try {
     const { status, priority, sort, order } = req.query;
 
-    let results = db.getAllTasks({
-      ...(status ? { status: String(status).toLowerCase() } : {}),
-      ...(priority ? { priority: String(priority).toLowerCase() } : {})
-    });
+    let results = db
+      .getAllTasks({
+        ...(status ? { status: String(status).toLowerCase() } : {}),
+        ...(priority ? { priority: String(priority).toLowerCase() } : {})
+      })
+      .filter((task) => task.userId === req.user.id);
 
-    // Sort by date (?sort=date, ?sort=-date, ?sort=createdAt, or ?order=asc|desc)
-    if (sort === "date" || sort === "-date" || sort === "createdAt" || sort === "-createdAt") {
+    if (
+      sort === "date" ||
+      sort === "-date" ||
+      sort === "createdAt" ||
+      sort === "-createdAt"
+    ) {
       const descending =
         sort.startsWith("-") || String(order).toLowerCase() === "desc";
 
@@ -55,12 +63,14 @@ const getAllTasks = (req, res, next) => {
   }
 };
 
-// GET /api/tasks/:id
+// GET /api/tasks/:id (Only returns task belonging to req.user.id)
 const getTaskById = (req, res, next) => {
   try {
     const task = db.getTask(req.params.id);
-    if (!task) {
-      return next(createHttpError(404, `Task with ID "${req.params.id}" not found.`));
+    if (!task || task.userId !== req.user.id) {
+      return next(
+        createHttpError(404, `Task with ID "${req.params.id}" not found.`)
+      );
     }
 
     res.status(200).json({
@@ -72,7 +82,7 @@ const getTaskById = (req, res, next) => {
   }
 };
 
-// POST /api/tasks
+// POST /api/tasks (Attaches userId: req.user.id)
 const createTask = (req, res, next) => {
   try {
     const { title, subject, priority, status, dueDate } = req.body;
@@ -82,7 +92,8 @@ const createTask = (req, res, next) => {
       subject: subject ? subject.trim() : "General",
       priority: priority || "medium",
       status: status || "pending",
-      dueDate: dueDate || null
+      dueDate: dueDate || null,
+      userId: req.user.id
     });
 
     res.status(201).json({
@@ -95,12 +106,14 @@ const createTask = (req, res, next) => {
   }
 };
 
-// PUT /api/tasks/:id
+// PUT /api/tasks/:id (Only allows updating tasks owned by req.user.id)
 const updateTask = (req, res, next) => {
   try {
     const existing = db.getTask(req.params.id);
-    if (!existing) {
-      return next(createHttpError(404, `Task with ID "${req.params.id}" not found.`));
+    if (!existing || existing.userId !== req.user.id) {
+      return next(
+        createHttpError(404, `Task with ID "${req.params.id}" not found.`)
+      );
     }
 
     const { title, subject, priority, status, dueDate } = req.body;
@@ -123,13 +136,17 @@ const updateTask = (req, res, next) => {
   }
 };
 
-// DELETE /api/tasks/:id
+// DELETE /api/tasks/:id (Only allows deleting tasks owned by req.user.id)
 const deleteTask = (req, res, next) => {
   try {
-    const deleted = db.deleteTask(req.params.id);
-    if (!deleted) {
-      return next(createHttpError(404, `Task with ID "${req.params.id}" not found.`));
+    const existing = db.getTask(req.params.id);
+    if (!existing || existing.userId !== req.user.id) {
+      return next(
+        createHttpError(404, `Task with ID "${req.params.id}" not found.`)
+      );
     }
+
+    const deleted = db.deleteTask(req.params.id);
 
     res.status(200).json({
       success: true,
@@ -148,3 +165,5 @@ module.exports = {
   updateTask,
   deleteTask
 };
+
+
