@@ -1,23 +1,23 @@
-﻿const { student, tasks } = require("../data/sampleData");
-const { createDatabase } = require("../data/database");
+﻿const { tasks } = require("../data/sampleData");
 
-// Seed sample tasks under default user "user-001"
-const normalizedSeed = {
-  students: [student],
-  tasks: (tasks || []).map((task, idx) => ({
-    ...task,
-    id:
-      typeof task.id === "string"
-        ? task.id
-        : `task-${String(idx + 1).padStart(3, "0")}`,
-    userId: task.userId || "user-001",
-    createdAt:
-      task.createdAt ||
-      new Date(Date.now() - (tasks.length - idx) * 60000).toISOString()
-  }))
-};
+// In-memory task store with full userId support
+let taskStore = (tasks || []).map((task, idx) => ({
+  id:
+    typeof task.id === "string"
+      ? task.id
+      : `task-${String(idx + 1).padStart(3, "0")}`,
+  title: task.title,
+  subject: task.subject || "General",
+  priority: task.priority || "medium",
+  status: task.status || "pending",
+  dueDate: task.dueDate || null,
+  userId: task.userId || "user-001",
+  createdAt:
+    task.createdAt ||
+    new Date(Date.now() - (tasks.length - idx) * 60000).toISOString()
+}));
 
-const db = createDatabase(normalizedSeed);
+let nextTaskNumber = taskStore.length + 1;
 
 const createHttpError = (statusCode, message) => {
   const err = new Error(message);
@@ -30,12 +30,17 @@ const getAllTasks = (req, res, next) => {
   try {
     const { status, priority, sort, order } = req.query;
 
-    let results = db
-      .getAllTasks({
-        ...(status ? { status: String(status).toLowerCase() } : {}),
-        ...(priority ? { priority: String(priority).toLowerCase() } : {})
-      })
-      .filter((task) => task.userId === req.user.id);
+    let results = taskStore.filter((task) => task.userId === req.user.id);
+
+    if (status) {
+      const normalizedStatus = String(status).toLowerCase();
+      results = results.filter((t) => t.status === normalizedStatus);
+    }
+
+    if (priority) {
+      const normalizedPriority = String(priority).toLowerCase();
+      results = results.filter((t) => t.priority === normalizedPriority);
+    }
 
     if (
       sort === "date" ||
@@ -66,8 +71,10 @@ const getAllTasks = (req, res, next) => {
 // GET /api/tasks/:id (Only returns task belonging to req.user.id)
 const getTaskById = (req, res, next) => {
   try {
-    const task = db.getTask(req.params.id);
-    if (!task || task.userId !== req.user.id) {
+    const task = taskStore.find(
+      (t) => t.id === req.params.id && t.userId === req.user.id
+    );
+    if (!task) {
       return next(
         createHttpError(404, `Task with ID "${req.params.id}" not found.`)
       );
@@ -87,14 +94,18 @@ const createTask = (req, res, next) => {
   try {
     const { title, subject, priority, status, dueDate } = req.body;
 
-    const newTask = db.addTask({
+    const newTask = {
+      id: `task-${String(nextTaskNumber++).padStart(3, "0")}`,
       title: title.trim(),
       subject: subject ? subject.trim() : "General",
       priority: priority || "medium",
       status: status || "pending",
       dueDate: dueDate || null,
-      userId: req.user.id
-    });
+      userId: req.user.id,
+      createdAt: new Date().toISOString()
+    };
+
+    taskStore.push(newTask);
 
     res.status(201).json({
       success: true,
@@ -109,22 +120,28 @@ const createTask = (req, res, next) => {
 // PUT /api/tasks/:id (Only allows updating tasks owned by req.user.id)
 const updateTask = (req, res, next) => {
   try {
-    const existing = db.getTask(req.params.id);
-    if (!existing || existing.userId !== req.user.id) {
+    const index = taskStore.findIndex(
+      (t) => t.id === req.params.id && t.userId === req.user.id
+    );
+    if (index === -1) {
       return next(
         createHttpError(404, `Task with ID "${req.params.id}" not found.`)
       );
     }
 
     const { title, subject, priority, status, dueDate } = req.body;
-    const updates = {};
-    if (title !== undefined) updates.title = title.trim();
-    if (subject !== undefined) updates.subject = subject.trim();
-    if (priority !== undefined) updates.priority = priority;
-    if (status !== undefined) updates.status = status;
-    if (dueDate !== undefined) updates.dueDate = dueDate;
+    const existing = taskStore[index];
 
-    const updated = db.updateTask(req.params.id, updates);
+    const updated = {
+      ...existing,
+      ...(title !== undefined ? { title: title.trim() } : {}),
+      ...(subject !== undefined ? { subject: subject.trim() } : {}),
+      ...(priority !== undefined ? { priority } : {}),
+      ...(status !== undefined ? { status } : {}),
+      ...(dueDate !== undefined ? { dueDate } : {})
+    };
+
+    taskStore[index] = updated;
 
     res.status(200).json({
       success: true,
@@ -139,14 +156,16 @@ const updateTask = (req, res, next) => {
 // DELETE /api/tasks/:id (Only allows deleting tasks owned by req.user.id)
 const deleteTask = (req, res, next) => {
   try {
-    const existing = db.getTask(req.params.id);
-    if (!existing || existing.userId !== req.user.id) {
+    const index = taskStore.findIndex(
+      (t) => t.id === req.params.id && t.userId === req.user.id
+    );
+    if (index === -1) {
       return next(
         createHttpError(404, `Task with ID "${req.params.id}" not found.`)
       );
     }
 
-    const deleted = db.deleteTask(req.params.id);
+    const [deleted] = taskStore.splice(index, 1);
 
     res.status(200).json({
       success: true,
@@ -165,5 +184,3 @@ module.exports = {
   updateTask,
   deleteTask
 };
-
-
