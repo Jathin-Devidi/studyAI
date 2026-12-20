@@ -9,10 +9,10 @@ const taskSchema = new mongoose.Schema(
       maxlength: [100, "Title must be 100 characters or fewer"]
     },
     subject: {
-      type: String,
-      trim: true,
-      default: "General",
-      maxlength: [50, "Subject must be 50 characters or fewer"]
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Subject",
+      default: null,
+      index: true
     },
     priority: {
       type: String,
@@ -46,9 +46,13 @@ const taskSchema = new mongoose.Schema(
   }
 );
 
-// Compound indexes for fast per-user filtering & sorting
+// Text index for fast full-text search on title
+taskSchema.index({ title: "text" });
+
+// Compound indexes for per-user filtering, date ranges & sorting
 taskSchema.index({ userId: 1, status: 1 });
 taskSchema.index({ userId: 1, priority: 1 });
 taskSchema.index({ userId: 1, createdAt: -1 });
+taskSchema.index({ userId: 1, dueDate: 1 });
 
 module.exports = mongoose.model("Task", taskSchema);

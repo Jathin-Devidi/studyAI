@@ -7,10 +7,23 @@ const createHttpError = (statusCode, message) => {
   return err;
 };
 
-// GET /api/tasks?status=pending&priority=high&sort=-date&page=1&limit=10
+// GET /api/tasks?status=&priority=&subject=&search=&startDate=&endDate=&dateField=dueDate&sort=-date&page=1&limit=10
 const getAllTasks = async (req, res, next) => {
   try {
-    const { status, priority, sort, order, page = 1, limit = 10 } = req.query;
+    const {
+      status,
+      priority,
+      subject,
+      search,
+      q,
+      startDate,
+      endDate,
+      dateField = "createdAt",
+      sort,
+      order,
+      page = 1,
+      limit = 10
+    } = req.query;
 
     const filter = { userId: req.user.id };
 
@@ -22,7 +35,35 @@ const getAllTasks = async (req, res, next) => {
       filter.priority = String(priority).toLowerCase();
     }
 
-    // Sorting (default: newest first)
+    // Filter by Subject ObjectId
+    if (subject && mongoose.Types.ObjectId.isValid(subject)) {
+      filter.subject = subject;
+    }
+
+    // Text search on title
+    const searchQuery = search || q;
+    if (searchQuery && String(searchQuery).trim()) {
+      filter.title = { $regex: String(searchQuery).trim(), $options: "i" };
+    }
+
+    // Date range filtering (supports createdAt or dueDate)
+    const targetDateField = dateField === "dueDate" ? "dueDate" : "createdAt";
+    if (startDate || endDate) {
+      filter[targetDateField] = {};
+      if (startDate && !Number.isNaN(Date.parse(startDate))) {
+        filter[targetDateField].$gte = new Date(startDate);
+      }
+      if (endDate && !Number.isNaN(Date.parse(endDate))) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        filter[targetDateField].$lte = end;
+      }
+      if (Object.keys(filter[targetDateField]).length === 0) {
+        delete filter[targetDateField];
+      }
+    }
+
+    // Sorting
     let sortOption = { createdAt: -1 };
     if (
       sort === "date" ||
@@ -41,7 +82,11 @@ const getAllTasks = async (req, res, next) => {
     const skip = (pageNum - 1) * limitNum;
 
     const [tasks, total] = await Promise.all([
-      Task.find(filter).sort(sortOption).skip(skip).limit(limitNum),
+      Task.find(filter)
+        .populate("subject", "name description color")
+        .sort(sortOption)
+        .skip(skip)
+        .limit(limitNum),
       Task.countDocuments(filter)
     ]);
 
@@ -75,7 +120,7 @@ const getTaskById = async (req, res, next) => {
     const task = await Task.findOne({
       _id: req.params.id,
       userId: req.user.id
-    });
+    }).populate("subject", "name description color");
 
     if (!task) {
       return next(
@@ -97,14 +142,20 @@ const createTask = async (req, res, next) => {
   try {
     const { title, subject, priority, status, dueDate } = req.body;
 
-    const newTask = await Task.create({
+    const taskData = {
       title: title.trim(),
-      subject: subject ? subject.trim() : "General",
       priority: priority || "medium",
       status: status || "pending",
       dueDate: dueDate || null,
       userId: req.user.id
-    });
+    };
+
+    if (subject && mongoose.Types.ObjectId.isValid(subject)) {
+      taskData.subject = subject;
+    }
+
+    const newTask = await Task.create(taskData);
+    await newTask.populate("subject", "name description color");
 
     res.status(201).json({
       success: true,
@@ -129,7 +180,10 @@ const updateTask = async (req, res, next) => {
     const { title, subject, priority, status, dueDate } = req.body;
     const updates = {};
     if (title !== undefined) updates.title = title.trim();
-    if (subject !== undefined) updates.subject = subject.trim();
+    if (subject !== undefined) {
+      updates.subject =
+        subject && mongoose.Types.ObjectId.isValid(subject) ? subject : null;
+    }
     if (priority !== undefined) updates.priority = priority;
     if (status !== undefined) updates.status = status;
     if (dueDate !== undefined) updates.dueDate = dueDate;
@@ -138,7 +192,7 @@ const updateTask = async (req, res, next) => {
       { _id: req.params.id, userId: req.user.id },
       updates,
       { new: true, runValidators: true }
-    );
+    ).populate("subject", "name description color");
 
     if (!updated) {
       return next(

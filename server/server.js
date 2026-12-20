@@ -6,6 +6,8 @@ const connectDB = require("./config/database");
 const logger = require("./middleware/logger");
 const authRoutes = require("./routes/authRoutes");
 const taskRoutes = require("./routes/taskRoutes");
+const subjectRoutes = require("./routes/subjectRoutes");
+const statsRoutes = require("./routes/statsRoutes");
 const { notFoundHandler, errorHandler } = require("./middleware/errorHandler");
 
 const app = express();
@@ -17,11 +19,13 @@ app.use(logger);
 
 app.get("/", (req, res) => {
   res.status(200).json({
-    message: "Welcome to the StudyAI REST API (MongoDB)",
+    message: "Welcome to the StudyAI REST API (MongoDB + Analytics)",
     endpoints: {
       health: "/api/health",
       auth: "/api/auth",
-      tasks: "/api/tasks"
+      subjects: "/api/subjects",
+      tasks: "/api/tasks",
+      stats: "/api/stats/dashboard"
     }
   });
 });
@@ -37,7 +41,9 @@ app.get("/api/health", (req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+app.use("/api/subjects", subjectRoutes);
 app.use("/api/tasks", taskRoutes);
+app.use("/api/stats", statsRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
