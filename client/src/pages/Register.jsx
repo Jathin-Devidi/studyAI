@@ -10,15 +10,19 @@ export default function Register() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
+    setSubmitting(true);
     try {
-      register({ name, email, password });
+      await register({ name, email, password });
       navigate("/dashboard", { replace: true });
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "Registration failed. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -59,15 +63,20 @@ export default function Register() {
           <input
             id="reg-password"
             type="password"
-            placeholder="Create a password (min 4 chars)"
+            placeholder="Create a password (min 6 chars)"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
           />
         </div>
 
-        <button type="submit" className="btn-submit" style={{ width: "100%", marginTop: "0.5rem" }}>
-          Create Account
+        <button
+          type="submit"
+          className="btn-submit"
+          style={{ width: "100%", marginTop: "0.5rem" }}
+          disabled={submitting}
+        >
+          {submitting ? "Creating account..." : "Create Account"}
         </button>
       </form>
 
