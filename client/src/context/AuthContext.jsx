@@ -1,59 +1,59 @@
-﻿import { createContext, useContext } from "react";
-import { useLocalStorage } from "../hooks/useLocalStorage";
+﻿import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import * as authService from "../services/authService";
+import { getStoredToken } from "../services/api";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useLocalStorage("studyai_user_v1", null);
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
-  const login = ({ email, password }) => {
-    if (!email || !email.trim()) {
-      throw new Error("Email is required.");
-    }
-    if (!password || password.length < 4) {
-      throw new Error("Password must be at least 4 characters.");
-    }
+  useEffect(() => {
+    let isMounted = true;
 
-    const cleanEmail = email.trim().toLowerCase();
-    const derivedName = cleanEmail.split("@")[0];
-    const authenticatedUser = {
-      id: "student-001",
-      name: derivedName.charAt(0).toUpperCase() + derivedName.slice(1),
-      email: cleanEmail
+    const restoreSession = async () => {
+      if (!getStoredToken()) {
+        if (isMounted) setAuthLoading(false);
+        return;
+      }
+      try {
+        const currentUser = await authService.getCurrentUser();
+        if (isMounted) setUser(currentUser);
+      } catch {
+        authService.logoutUser();
+        if (isMounted) setUser(null);
+      } finally {
+        if (isMounted) setAuthLoading(false);
+      }
     };
 
-    setUser(authenticatedUser);
-    return authenticatedUser;
-  };
-
-  const register = ({ name, email, password }) => {
-    if (!name || !name.trim()) {
-      throw new Error("Full name is required.");
-    }
-    if (!email || !email.trim()) {
-      throw new Error("Email is required.");
-    }
-    if (!password || password.length < 4) {
-      throw new Error("Password must be at least 4 characters.");
-    }
-
-    const newUser = {
-      id: `student-${Date.now()}`,
-      name: name.trim(),
-      email: email.trim().toLowerCase()
+    restoreSession();
+    return () => {
+      isMounted = false;
     };
+  }, []);
 
-    setUser(newUser);
-    return newUser;
-  };
+  const login = useCallback(async ({ email, password }) => {
+    const res = await authService.loginUser({ email, password });
+    setUser(res.user);
+    return res.user;
+  }, []);
 
-  const logout = () => {
+  const register = useCallback(async ({ name, email, password }) => {
+    const res = await authService.registerUser({ name, email, password });
+    setUser(res.user);
+    return res.user;
+  }, []);
+
+  const logout = useCallback(() => {
+    authService.logoutUser();
     setUser(null);
-  };
+  }, []);
 
   const value = {
     user,
     isAuthenticated: Boolean(user),
+    authLoading,
     login,
     register,
     logout

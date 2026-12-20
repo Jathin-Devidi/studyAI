@@ -12,8 +12,18 @@ const { notFoundHandler, errorHandler } = require("./middleware/errorHandler");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
 
-app.use(cors());
+// Configure CORS for React frontend
+app.use(
+  cors({
+    origin: CLIENT_URL,
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"]
+  })
+);
+
 app.use(express.json());
 app.use(logger);
 
@@ -52,6 +62,7 @@ const startServer = async () => {
   await connectDB();
   app.listen(PORT, () => {
     console.log(`StudyAI REST API running on http://localhost:${PORT}`);
+    console.log(`CORS allowed origin: ${CLIENT_URL}`);
   });
 };
 
