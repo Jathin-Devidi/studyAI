@@ -2,6 +2,7 @@
 const express = require("express");
 const cors = require("cors");
 
+const connectDB = require("./config/database");
 const logger = require("./middleware/logger");
 const authRoutes = require("./routes/authRoutes");
 const taskRoutes = require("./routes/taskRoutes");
@@ -16,7 +17,7 @@ app.use(logger);
 
 app.get("/", (req, res) => {
   res.status(200).json({
-    message: "Welcome to the StudyAI REST API",
+    message: "Welcome to the StudyAI REST API (MongoDB)",
     endpoints: {
       health: "/api/health",
       auth: "/api/auth",
@@ -29,19 +30,23 @@ app.get("/api/health", (req, res) => {
   res.status(200).json({
     status: "ok",
     service: "StudyAI Backend API",
+    database: "MongoDB (Mongoose)",
     environment: process.env.NODE_ENV || "development",
     timestamp: new Date().toISOString()
   });
 });
 
-// Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/tasks", taskRoutes);
 
-// 404 & global error handling
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-app.listen(PORT, () => {
-  console.log(`StudyAI REST API running on http://localhost:${PORT}`);
-});
+const startServer = async () => {
+  await connectDB();
+  app.listen(PORT, () => {
+    console.log(`StudyAI REST API running on http://localhost:${PORT}`);
+  });
+};
+
+startServer();

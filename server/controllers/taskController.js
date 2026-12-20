@@ -1,23 +1,5 @@
-﻿const { tasks } = require("../data/sampleData");
-
-// In-memory task store with full userId support
-let taskStore = (tasks || []).map((task, idx) => ({
-  id:
-    typeof task.id === "string"
-      ? task.id
-      : `task-${String(idx + 1).padStart(3, "0")}`,
-  title: task.title,
-  subject: task.subject || "General",
-  priority: task.priority || "medium",
-  status: task.status || "pending",
-  dueDate: task.dueDate || null,
-  userId: task.userId || "user-001",
-  createdAt:
-    task.createdAt ||
-    new Date(Date.now() - (tasks.length - idx) * 60000).toISOString()
-}));
-
-let nextTaskNumber = taskStore.length + 1;
+﻿const mongoose = require("mongoose");
+const Task = require("../models/Task");
 
 const createHttpError = (statusCode, message) => {
   const err = new Error(message);
@@ -25,23 +7,23 @@ const createHttpError = (statusCode, message) => {
   return err;
 };
 
-// GET /api/tasks (Filtered by authenticated user's userId)
-const getAllTasks = (req, res, next) => {
+// GET /api/tasks?status=pending&priority=high&sort=-date&page=1&limit=10
+const getAllTasks = async (req, res, next) => {
   try {
-    const { status, priority, sort, order } = req.query;
+    const { status, priority, sort, order, page = 1, limit = 10 } = req.query;
 
-    let results = taskStore.filter((task) => task.userId === req.user.id);
+    const filter = { userId: req.user.id };
 
     if (status) {
-      const normalizedStatus = String(status).toLowerCase();
-      results = results.filter((t) => t.status === normalizedStatus);
+      filter.status = String(status).toLowerCase();
     }
 
     if (priority) {
-      const normalizedPriority = String(priority).toLowerCase();
-      results = results.filter((t) => t.priority === normalizedPriority);
+      filter.priority = String(priority).toLowerCase();
     }
 
+    // Sorting (default: newest first)
+    let sortOption = { createdAt: -1 };
     if (
       sort === "date" ||
       sort === "-date" ||
@@ -50,30 +32,51 @@ const getAllTasks = (req, res, next) => {
     ) {
       const descending =
         sort.startsWith("-") || String(order).toLowerCase() === "desc";
-
-      results = [...results].sort((a, b) => {
-        const timeA = new Date(a.createdAt || 0).getTime();
-        const timeB = new Date(b.createdAt || 0).getTime();
-        return descending ? timeB - timeA : timeA - timeB;
-      });
+      sortOption = { createdAt: descending ? -1 : 1 };
     }
+
+    // Pagination
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
+    const skip = (pageNum - 1) * limitNum;
+
+    const [tasks, total] = await Promise.all([
+      Task.find(filter).sort(sortOption).skip(skip).limit(limitNum),
+      Task.countDocuments(filter)
+    ]);
+
+    const totalPages = Math.ceil(total / limitNum) || 1;
 
     res.status(200).json({
       success: true,
-      count: results.length,
-      data: results
+      count: tasks.length,
+      pagination: {
+        total,
+        page: pageNum,
+        limit: limitNum,
+        totalPages,
+        hasNextPage: pageNum < totalPages,
+        hasPrevPage: pageNum > 1
+      },
+      data: tasks
     });
   } catch (err) {
     next(err);
   }
 };
 
-// GET /api/tasks/:id (Only returns task belonging to req.user.id)
-const getTaskById = (req, res, next) => {
+// GET /api/tasks/:id
+const getTaskById = async (req, res, next) => {
   try {
-    const task = taskStore.find(
-      (t) => t.id === req.params.id && t.userId === req.user.id
-    );
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return next(createHttpError(400, "Invalid task ID format."));
+    }
+
+    const task = await Task.findOne({
+      _id: req.params.id,
+      userId: req.user.id
+    });
+
     if (!task) {
       return next(
         createHttpError(404, `Task with ID "${req.params.id}" not found.`)
@@ -89,23 +92,19 @@ const getTaskById = (req, res, next) => {
   }
 };
 
-// POST /api/tasks (Attaches userId: req.user.id)
-const createTask = (req, res, next) => {
+// POST /api/tasks
+const createTask = async (req, res, next) => {
   try {
     const { title, subject, priority, status, dueDate } = req.body;
 
-    const newTask = {
-      id: `task-${String(nextTaskNumber++).padStart(3, "0")}`,
+    const newTask = await Task.create({
       title: title.trim(),
       subject: subject ? subject.trim() : "General",
       priority: priority || "medium",
       status: status || "pending",
       dueDate: dueDate || null,
-      userId: req.user.id,
-      createdAt: new Date().toISOString()
-    };
-
-    taskStore.push(newTask);
+      userId: req.user.id
+    });
 
     res.status(201).json({
       success: true,
@@ -113,35 +112,39 @@ const createTask = (req, res, next) => {
       data: newTask
     });
   } catch (err) {
+    if (err.name === "ValidationError") {
+      err.statusCode = 400;
+    }
     next(err);
   }
 };
 
-// PUT /api/tasks/:id (Only allows updating tasks owned by req.user.id)
-const updateTask = (req, res, next) => {
+// PUT /api/tasks/:id
+const updateTask = async (req, res, next) => {
   try {
-    const index = taskStore.findIndex(
-      (t) => t.id === req.params.id && t.userId === req.user.id
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return next(createHttpError(400, "Invalid task ID format."));
+    }
+
+    const { title, subject, priority, status, dueDate } = req.body;
+    const updates = {};
+    if (title !== undefined) updates.title = title.trim();
+    if (subject !== undefined) updates.subject = subject.trim();
+    if (priority !== undefined) updates.priority = priority;
+    if (status !== undefined) updates.status = status;
+    if (dueDate !== undefined) updates.dueDate = dueDate;
+
+    const updated = await Task.findOneAndUpdate(
+      { _id: req.params.id, userId: req.user.id },
+      updates,
+      { new: true, runValidators: true }
     );
-    if (index === -1) {
+
+    if (!updated) {
       return next(
         createHttpError(404, `Task with ID "${req.params.id}" not found.`)
       );
     }
-
-    const { title, subject, priority, status, dueDate } = req.body;
-    const existing = taskStore[index];
-
-    const updated = {
-      ...existing,
-      ...(title !== undefined ? { title: title.trim() } : {}),
-      ...(subject !== undefined ? { subject: subject.trim() } : {}),
-      ...(priority !== undefined ? { priority } : {}),
-      ...(status !== undefined ? { status } : {}),
-      ...(dueDate !== undefined ? { dueDate } : {})
-    };
-
-    taskStore[index] = updated;
 
     res.status(200).json({
       success: true,
@@ -149,23 +152,30 @@ const updateTask = (req, res, next) => {
       data: updated
     });
   } catch (err) {
+    if (err.name === "ValidationError") {
+      err.statusCode = 400;
+    }
     next(err);
   }
 };
 
-// DELETE /api/tasks/:id (Only allows deleting tasks owned by req.user.id)
-const deleteTask = (req, res, next) => {
+// DELETE /api/tasks/:id
+const deleteTask = async (req, res, next) => {
   try {
-    const index = taskStore.findIndex(
-      (t) => t.id === req.params.id && t.userId === req.user.id
-    );
-    if (index === -1) {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return next(createHttpError(400, "Invalid task ID format."));
+    }
+
+    const deleted = await Task.findOneAndDelete({
+      _id: req.params.id,
+      userId: req.user.id
+    });
+
+    if (!deleted) {
       return next(
         createHttpError(404, `Task with ID "${req.params.id}" not found.`)
       );
     }
-
-    const [deleted] = taskStore.splice(index, 1);
 
     res.status(200).json({
       success: true,
