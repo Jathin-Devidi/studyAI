@@ -11,22 +11,26 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
+    setSubmitting(true);
     try {
-      login({ email, password });
+      await login({ email, password });
       navigate(redirectPath, { replace: true });
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "Invalid email or password.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
     <section className="auth-card">
       <h2>Welcome Back to StudyAI</h2>
-      <p className="auth-subtitle">Sign in to access your protected study dashboard.</p>
+      <p className="auth-subtitle">Sign in to access your StudyAI dashboard.</p>
 
       {error && <div className="auth-error">{error}</div>}
 
@@ -48,15 +52,20 @@ export default function Login() {
           <input
             id="login-password"
             type="password"
-            placeholder="Enter password (min 4 chars)"
+            placeholder="Enter password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
           />
         </div>
 
-        <button type="submit" className="btn-submit" style={{ width: "100%", marginTop: "0.5rem" }}>
-          Sign In
+        <button
+          type="submit"
+          className="btn-submit"
+          style={{ width: "100%", marginTop: "0.5rem" }}
+          disabled={submitting}
+        >
+          {submitting ? "Signing in..." : "Sign In"}
         </button>
       </form>
 
